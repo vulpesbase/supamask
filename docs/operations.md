@@ -29,10 +29,7 @@ Private/reserved addresses are skipped by default. Timeout, network, HTTP,
 invalid JSON, and unavailable-provider results are treated as unknown unless
 `fail_closed` is enabled.
 
-ASN exclusions match `AS<number>` exactly. The `ipapi.is` provider's numeric
-ASN response is normalized to this canonical form (for example, `29465` becomes
-`AS29465`) before it reaches the policy layer or request log. Organization
-exclusions are normalized and matched exactly, not by unsafe substring.
+ASN exclusions match `AS<number>` exactly. Organization exclusions are normalized and matched exactly, not by unsafe substring.
 
 ## Request logging
 

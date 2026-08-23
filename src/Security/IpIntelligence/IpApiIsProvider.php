@@ -62,7 +62,7 @@ final class IpApiIsProvider implements IpIntelligenceProviderInterface
 
         return new IpIntelligenceResult(
             (string) ($data['ip'] ?? $fallbackIp),
-            self::asnOrNull($asn['asn'] ?? $asn['number'] ?? null),
+            self::stringOrNull($asn['asn'] ?? $asn['number'] ?? null),
             self::stringOrNull($company['name'] ?? $asn['org'] ?? $asn['organization'] ?? $asn['name'] ?? null),
             (bool) ($data['is_vpn'] ?? false),
             (bool) ($data['is_proxy'] ?? false),
@@ -85,22 +85,5 @@ final class IpApiIsProvider implements IpIntelligenceProviderInterface
     private static function stringOrNull(mixed $value): ?string
     {
         return is_string($value) && $value !== '' ? $value : null;
-    }
-
-    /**
-     * ipapi.is returns ASN numbers as JSON integers. Supamask's established
-     * policy contract uses the canonical AS<number> representation, so accept
-     * both the provider's numeric form and an already-canonical string.
-     */
-    private static function asnOrNull(mixed $value): ?string
-    {
-        if (is_int($value) || is_string($value)) {
-            $value = trim((string) $value);
-            if (preg_match('/^(?:AS)?([1-9][0-9]*)$/i', $value, $matches) === 1) {
-                return 'AS' . $matches[1];
-            }
-        }
-
-        return null;
     }
 }

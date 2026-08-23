@@ -11,6 +11,7 @@ composer.lock
 # OS
 .DS_Store
 Thumbs.db
+desktop.ini
 
 # Archives
 *.zip

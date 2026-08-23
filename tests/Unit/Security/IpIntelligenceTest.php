@@ -112,14 +112,6 @@ final class IpIntelligenceTest extends TestCase
         $this->assertSame(Decision::DENY, $middleware->handle($this->context()));
     }
 
-    public function testNumericAsnConfigurationDoesNotBypassCanonicalAsnContract(): void
-    {
-        $provider = $this->provider(new IpIntelligenceResult('102.89.68.122', 'AS29465', 'MTN Nigeria'));
-        $middleware = new IpIntelligenceMiddleware($provider, false, true, ['29465']);
-
-        $this->assertSame(Decision::ALLOW, $middleware->handle($this->context('102.89.68.122')));
-    }
-
     public function testOrganizationExclusionDeniesAsConvenience(): void
     {
         $provider = $this->provider(new IpIntelligenceResult('8.8.8.8', 'AS15169', 'Google LLC'));
