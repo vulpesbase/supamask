@@ -4,6 +4,13 @@ All notable changes to Supamask are documented in this file.
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.4] - 2026-08-23
+
+### Fixed
+
+- Preserved numeric `ipapi.is` ASN data by normalizing it to Supamask's canonical `AS<number>` form; organization data now continues through policy evaluation and request logging.
+- Ensured retry-state challenge buttons submit through the existing verification form, including presentations that initially render a non-submit button.
+
 ## [0.2.3] - 2026-08-20
 
 ### Fixed

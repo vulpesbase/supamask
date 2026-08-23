@@ -31,6 +31,33 @@ final class IpApiIsProviderTest extends TestCase
         $this->assertTrue($result->isRelay());
     }
 
+    public function testItNormalizesNumericAsnAndOrganizationFromIpApiIs(): void
+    {
+        $result = IpApiIsProvider::fromResponse([
+            'ip' => '102.89.68.122',
+            'company' => ['name' => 'MTN Nigeria'],
+            'asn' => [
+                'asn' => 29465,
+                'org' => 'MTN NIGERIA Communication limited',
+            ],
+        ], '203.0.113.10');
+
+        $this->assertSame('AS29465', $result->asn());
+        $this->assertSame('MTN Nigeria', $result->organization());
+    }
+
+    public function testMissingOrInvalidAsnRemainsUnknown(): void
+    {
+        $missing = IpApiIsProvider::fromResponse(['ip' => '105.112.76.240'], '203.0.113.10');
+        $invalid = IpApiIsProvider::fromResponse([
+            'ip' => '105.112.76.240',
+            'asn' => ['asn' => ['not-an-asn']],
+        ], '203.0.113.10');
+
+        $this->assertNull($missing->asn());
+        $this->assertNull($invalid->asn());
+    }
+
     public function testFactorySelectsIpApiIs(): void
     {
         $provider = IpIntelligenceProviderFactory::create(['provider' => 'ipapi.is']);

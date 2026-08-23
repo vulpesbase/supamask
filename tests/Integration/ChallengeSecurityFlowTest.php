@@ -106,6 +106,9 @@ final class ChallengeSecurityFlowTest extends TestCase
         $this->assertNotNull($response);
         $this->assertSame(200, $response->status());
         $this->assertStringContainsString('state==="retry"', $response->body());
+        $this->assertMatchesRegularExpression('/<form[^>]+method="post"[^>]*>.*?<button[^>]+type="submit"/is', $response->body());
+        $this->assertStringContainsString('button.type="submit"', $response->body());
+        $this->assertStringContainsString('form.addEventListener("submit"', $response->body());
         $this->assertFalse($this->verification->isVerified());
         $this->assertSame('pending', $challenge->state()->value);
     }

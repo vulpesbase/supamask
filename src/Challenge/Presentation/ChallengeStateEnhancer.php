@@ -43,7 +43,7 @@ final class ChallengeStateEnhancer
             . 'var styleSuccess=function(){var bg=document.body.getAttribute("data-supamask-bg")||getComputedStyle(document.body).backgroundColor||"#f5f5f5";var m=bg.match(/rgba?\\((\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)/),h=bg.match(/^#([0-9a-f]{6})$/i),text="#222222";if(h){var n=parseInt(h[1],16),r=Math.max(0,(n>>16)*.32|0),g=Math.max(0,((n>>8)&255)*.32|0),b=Math.max(0,(n&255)*.32|0);text="rgb("+r+","+g+","+b+")";}else if(m){var r=Math.max(0,Math.round(Number(m[1])*.32)),g=Math.max(0,Math.round(Number(m[2])*.32)),b=Math.max(0,Math.round(Number(m[3])*.32));text="rgb("+r+","+g+","+b+")";}button.style.background=bg;button.style.backgroundImage="none";button.style.color=text;button.style.cursor="default";button.style.opacity="1";if(label){label.style.opacity=".62";}};'
             . 'var state=' . self::json($state) . ';'
             . 'if(state==="success"){hideSpinner();button.disabled=true;setLabel(success);styleSuccess();if(' . $redirectJson . '!==null){setTimeout(function(){window.location.replace(' . $redirectJson . ');},1000);}return;}'
-            . 'if(state==="retry"){hideSpinner();button.disabled=false;setLabel("Try once more");}'
+            . 'if(state==="retry"){hideSpinner();button.disabled=false;button.type="submit";setLabel("Try once more");}'
             . 'var busy=false;form.addEventListener("submit",function(event){'
             . 'if(busy){event.preventDefault();return;}'
             . 'busy=true;event.preventDefault();button.disabled=true;showSpinner();setLabel(checking);'
