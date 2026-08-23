@@ -4,6 +4,8 @@ namespace Supamask\Security\IpIntelligence;
 
 final class FileIpIntelligenceCache implements IpIntelligenceCacheInterface
 {
+    private const FORMAT_VERSION = 2;
+
     public function __construct(private string $directory)
     {
         if (!is_dir($this->directory)) {
@@ -24,7 +26,10 @@ final class FileIpIntelligenceCache implements IpIntelligenceCacheInterface
         }
 
         $data = json_decode($raw, true);
-        if (!is_array($data) || !isset($data['expires'], $data['result']) || !is_array($data['result'])) {
+        if (!is_array($data)
+            || ($data['version'] ?? null) !== self::FORMAT_VERSION
+            || !isset($data['expires'], $data['result'])
+            || !is_array($data['result'])) {
             @unlink($file);
             return null;
         }
@@ -44,6 +49,7 @@ final class FileIpIntelligenceCache implements IpIntelligenceCacheInterface
         }
 
         $data = json_encode([
+            'version' => self::FORMAT_VERSION,
             'expires' => time() + $ttl,
             'result' => $result->toArray(),
         ], JSON_UNESCAPED_SLASHES);

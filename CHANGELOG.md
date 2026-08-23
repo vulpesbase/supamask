@@ -4,6 +4,13 @@ All notable changes to Supamask are documented in this file.
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.5] - 2026-08-23
+
+### Fixed
+
+- Invalidated legacy file-cache entries so previously cached incomplete `ipapi.is` intelligence data is fetched again.
+- Added a SHA-256 proof-of-work fallback for browsers on non-secure custom local HTTP hostnames, preserving the existing server-side verification flow when Web Crypto is unavailable.
+
 ## [0.2.4] - 2026-08-23
 
 ### Fixed
