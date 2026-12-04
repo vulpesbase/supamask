@@ -3,6 +3,7 @@
 namespace Supamask\Core;
 
 use RuntimeException;
+use Supamask\Contracts\BlockRecordStoreInterface;
 use Supamask\Challenge\ChallengeHandler;
 use Supamask\Challenge\ChallengePresentationInterface;
 use Supamask\Challenge\Presentation\PolymorphicChallengePresentation;
@@ -18,6 +19,8 @@ use Supamask\Entry\EntryClassifier;
 use Supamask\Entry\SessionDisposableEntryRegistry;
 use Supamask\Http\Request;
 use Supamask\Http\Response;
+use Supamask\Http\DenyResponseFactory;
+use Supamask\Routing\TrustedRouteMatcher;
 use Supamask\Middleware\BotBlockMiddleware;
 use Supamask\Middleware\ChallengeMiddleware;
 use Supamask\Middleware\IpBlockMiddleware;
@@ -27,6 +30,7 @@ use Supamask\Middleware\Pipeline;
 use Supamask\Security\AntiRed;
 use Supamask\Security\BotMatcher;
 use Supamask\Security\CustomBlocklist;
+use Supamask\Security\PersistentBlocklist;
 use Supamask\Security\ProofOfWork\ProofOfWorkGenerator;
 use Supamask\Security\ProofOfWork\ProofOfWorkVerifier;
 use Supamask\Security\IpIntelligence\CachedIpIntelligenceProvider;
@@ -37,6 +41,7 @@ use Supamask\Security\IpIntelligence\IpIntelligenceService;
 use Supamask\Security\IpIntelligence\IpIntelligenceProviderFactory;
 use Supamask\Routing\RoutePolicy;
 use Supamask\Security\RequestLogger\FileRequestLogger;
+use Supamask\RequestResult;
 
 /**
  * Main request orchestrator.
@@ -68,6 +73,8 @@ class Kernel
     private DisposableEntryManager $disposableEntryManager;
     private ?IpIntelligenceProviderInterface $ipIntelligenceProvider = null;
     private ?RequestLoggerInterface $requestLogger = null;
+    private ?BlockRecordStoreInterface $blockRecordStore;
+    private TrustedRouteMatcher $trustedRouteMatcher;
 
     public function __construct(
         protected Config $config,
@@ -75,7 +82,11 @@ class Kernel
         ?SessionVerification $verification = null,
         ?DisposableEntryManager $disposableEntryManager = null,
         ?IpIntelligenceProviderInterface $ipIntelligenceProvider = null,
+        ?BlockRecordStoreInterface $blockRecordStore = null,
     ) {
+        $this->blockRecordStore = $blockRecordStore;
+        $this->trustedRouteMatcher = new TrustedRouteMatcher($this->config->get('trusted_routes', []));
+
         $proofOfWorkEnabled = (bool) $this->config->get('challenge.proof_of_work.enabled', true);
         $proofOfWorkGenerator = $proofOfWorkEnabled
             ? new ProofOfWorkGenerator(
@@ -170,6 +181,18 @@ class Kernel
 
     public function handle(Request $request): ?Response
     {
+        return $this->handleWithResult($request)->response();
+    }
+
+    /** @internal Supamask::bootWithResult() enforces any returned response before returning to its caller. */
+    public function handleWithResult(Request $request): KernelResult
+    {
+        // Trusted application endpoints return to the caller before Context
+        // resolves client IP or any security middleware/challenge runs.
+        if ($this->trustedRouteMatcher->matches($request)) {
+            return new KernelResult(null, RequestResult::trustedRouteBypass());
+        }
+
         // ── 1. Request Context and terminal security policies ─────────────────
         // A hard DENY is always terminal. It must be evaluated before challenge
         // routes and disposable entries so denied traffic cannot create or use a
@@ -178,14 +201,14 @@ class Kernel
         $hardDecision = $this->buildHardSecurityPipeline()->process($context);
 
         if ($hardDecision === Decision::DENY) {
-            return $this->respondToDecision($context, $request, Decision::DENY);
+            return new KernelResult($this->respondToDecision($context, $request, Decision::DENY), null);
         }
 
         // ── 2. Challenge serve/verify paths ──────────────────────────────────
         // This remains before entry classification, but only after hard DENY
         // policies have been allowed to terminate the request.
         if ($this->challengeHandler->matches($request)) {
-            return $this->challengeHandler->handle($request);
+            return new KernelResult($this->challengeHandler->handle($request), null);
         }
 
         // ── 3. Entry / Routing Classification ─────────────────────────────────
@@ -205,17 +228,17 @@ class Kernel
                 $statusCode = 410; // Gone — entry was valid but is no longer available
                 $context->setDecisionReason('invalid_disposable_entry');
                 $this->logDecision($context, Decision::DENY);
-                return new Response($statusCode, 'Gone.', [
+                return new KernelResult(new Response($statusCode, 'Gone.', [
                     'Content-Type'  => 'text/plain; charset=UTF-8',
                     'Cache-Control' => 'no-store',
-                ]);
+                ]), null);
             }
 
             if ($classification === EntryClassification::SEEDED) {
                 // Disposable entry -> challenge flow
                 $context->setDecisionReason('disposable_entry_challenge');
                 $this->logDecision($context, Decision::CHALLENGE);
-                return $this->buildDisposableEntryHandler()->handle($request, $context->getDisposableEntry());
+                return new KernelResult($this->buildDisposableEntryHandler()->handle($request, $context->getDisposableEntry()), null);
             }
 
             if ($this->config->get('entry.enabled', false)) {
@@ -224,11 +247,11 @@ class Kernel
 
                 if ($decision === Decision::DENY) {
                     $context->setDecisionReason('entry_policy_deny');
-                    return $this->respondToDecision($context, $request, Decision::DENY);
+                    return new KernelResult($this->respondToDecision($context, $request, Decision::DENY), null);
                 }
                 if ($decision === Decision::CHALLENGE) {
                     $context->setDecisionReason('entry_policy_challenge');
-                    return $this->respondToDecision($context, $request, Decision::CHALLENGE);
+                    return new KernelResult($this->respondToDecision($context, $request, Decision::CHALLENGE), null);
                 }
             }
         }
@@ -250,8 +273,15 @@ class Kernel
 
         // ── 5. Decision ───────────────────────────────────────────────────────
         $decision = $pipeline->process($context);
+        $response = $this->respondToDecision($context, $request, $decision);
+        $requestResult = $decision === Decision::ALLOW
+            ? RequestResult::allowed(
+                $context->request()->ip() !== '' ? $context->request()->ip() : null,
+                $context->ipIntelligence(),
+            )
+            : null;
 
-        return $this->respondToDecision($context, $request, $decision);
+        return new KernelResult($response, $requestResult);
     }
 
     private function buildHardSecurityPipeline(): Pipeline
@@ -270,7 +300,11 @@ class Kernel
                 $this->config->get('ip_blocking.rules', [])
             );
 
-            $pipeline->pipe(new IpBlockMiddleware($antiRed, $customBlocklist));
+            $persistentBlocklist = $this->blockRecordStore === null
+                ? null
+                : new PersistentBlocklist($this->blockRecordStore);
+
+            $pipeline->pipe(new IpBlockMiddleware($antiRed, $customBlocklist, $persistentBlocklist));
         }
 
         if ($this->config->get('bot_blocking.enabled', true)) {
@@ -316,8 +350,19 @@ class Kernel
         return match ($decision) {
             Decision::ALLOW     => null,
             Decision::CHALLENGE => $this->createChallengeResponse($request),
-            Decision::DENY      => $this->createConfiguredResponse('deny', 403, 'Access denied'),
+            Decision::DENY      => $this->createDenyResponse(),
         };
+    }
+
+    private function createDenyResponse(): Response
+    {
+        $denyConfiguration = $this->config->get('responses.deny', []);
+        if (is_array($denyConfiguration) && ($denyConfiguration['action'] ?? 'block') === 'redirect') {
+            // Keep the existing trusted-redirect path and its status semantics.
+            return $this->createConfiguredResponse('deny', 403, 'Access denied');
+        }
+
+        return (new DenyResponseFactory($this->config))->create();
     }
 
     private function logDecision(Context $context, Decision $decision): void

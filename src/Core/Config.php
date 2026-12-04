@@ -40,6 +40,7 @@ class Config
             'antired' => true,
             'rules' => [],
         ],
+        'trusted_routes' => [],
         'bot_blocking' => [
             'enabled' => true,
             'antired' => true,
@@ -121,6 +122,7 @@ class Config
                 'redirect' => null,
                 'redirect_status' => 302,
                 'status' => 403,
+                'html_file' => null,
                 'body' => 'Access denied',
                 'headers' => [],
             ],

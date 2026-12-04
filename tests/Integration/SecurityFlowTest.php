@@ -90,6 +90,11 @@ class SecurityFlowTest extends TestCase
         $this->assertNotNull($response, 'Expected a DENY response to be returned, got null.');
         $this->assertSame($expectedStatus, $response->status(), 'Status code mismatch');
         $this->assertSame($expectedBody, $response->body(), 'Response body mismatch');
+        $expectedHeaders = array_merge($expectedHeaders, [
+            'Content-Type' => 'text/html; charset=UTF-8',
+            'Cache-Control' => 'no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
         $this->assertSame($expectedHeaders, $response->headers(), 'Response headers mismatch');
     }
 

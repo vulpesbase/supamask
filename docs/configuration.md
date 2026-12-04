@@ -20,6 +20,26 @@ Pass an array to `Supamask::boot()`. Supamask recursively merges supplied values
 | `block_missing_referrer` | `false` | Denies a missing/empty referrer. |
 | `proxy.enabled` | `false` | Enables forwarded client-IP processing from trusted proxies. |
 | `proxy.trusted` | `[]` | Trusted proxy IPs/CIDRs. Forwarded headers from all other peers are ignored. |
+| `trusted_routes` | `[]` | Exact path and method pairs that bypass all Supamask security processing. |
+
+## Trusted application routes
+
+Configure each route and method explicitly:
+
+```php
+Supamask::boot([
+    'trusted_routes' => [
+        ['path' => '/service/webhook', 'methods' => ['POST']],
+        ['path' => '/service/health', 'methods' => ['GET', 'HEAD']],
+    ],
+]);
+```
+
+Only these exact path/method pairs bypass the normal security pipeline. Methods are case-normalized to uppercase; a method not listed for a path is not trusted. Paths must be origin-form absolute paths beginning with one `/`. Matching removes only the query string, then compares the remaining path byte-for-byte. Trailing or repeated slashes are not normalized, percent-encoded bytes are not decoded, and malformed percent encodings do not match. Fragments, query strings, wildcards, dot segments, backslashes, absolute URLs, missing paths/methods, and malformed declarations are rejected with `InvalidArgumentException` when `Supamask::boot()` is called or a `Kernel` is constructed.
+
+A matching request returns from `Supamask::boot()` without a response or termination so the application can process its original request. Supamask skips client-IP resolution and all IP, AntiRed, persistent storage, bot, IP-intelligence, referrer, challenge, and other middleware work for that request. No request header, cookie, body field, query parameter, referrer, user-agent, or forwarded path header can activate the bypass.
+
+**Security boundary:** only configure a route as trusted when the consuming application performs its own authentication and authorization. Supamask bypasses its entire security pipeline for matching requests. A trusted route does not verify that a caller is a webhook provider; the application must authenticate the request, validate any shared secret or provider mechanism, validate the payload, and apply any required replay protection.
 
 ## Challenge settings
 
@@ -60,8 +80,9 @@ Default `entry.policy` values are `direct: allow`, `referred: allow`, `seeded: c
 | Key | Default | Description |
 | --- | --- | --- |
 | `responses.deny.action` | `block` | `block` or `redirect`. |
-| `responses.deny.status` | `403` | Status for a blocking denial. |
-| `responses.deny.body` | `Access denied` | Blocking denial body. |
+| `responses.deny.status` | `403` | Blocking DENY status; accepts integer HTTP error statuses 400–599. Invalid values use 403. |
+| `responses.deny.html_file` | `null` | Optional absolute path to a static HTML deny page. |
+| `responses.deny.body` | `Access denied` | Legacy literal body, used when explicitly configured and no custom file is set. |
 | `responses.deny.headers` | `[]` | Additional denial headers. |
 | `responses.deny.redirect` | `null` | Required trusted URL for redirects. |
 | `responses.deny.redirect_status` | `302` | A 3xx redirect status. |
@@ -78,6 +99,25 @@ Default `entry.policy` values are `direct: allow`, `referred: allow`, `seeded: c
 | `logging.include_query_string` | `false` | Includes query strings in logged URIs. |
 
 See [security model](security-model.md) for precedence and [operations](operations.md) for credential and failure behavior.
+
+## Custom denial page
+
+Provide an absolute filesystem path to a readable regular file:
+
+```php
+Supamask::boot([
+    'responses' => [
+        'deny' => [
+            'status' => 403,
+            'html_file' => dirname(__DIR__) . '/pages/denied.html',
+        ],
+    ],
+]);
+```
+
+Supamask reads the file as static text. It never includes, evaluates, or renders it as PHP. Windows paths may use a drive prefix such as `C:\\app\\pages\\denied.html` or a UNC path; POSIX systems use paths beginning with `/`. Relative paths and unavailable, unreadable, non-regular, or malformed path values use Supamask's built-in neutral HTML fallback. A valid configured status is retained when that fallback is used. Invalid status values—including numeric strings, non-integers, values below 400, or values above 599—fall back to 403.
+
+Without a custom file or an explicitly configured legacy `body`, the built-in fallback is used. Empty custom HTML files are served as empty documents. Supamask adds `Content-Type: text/html; charset=UTF-8`, `Cache-Control: no-store`, and `X-Content-Type-Options: nosniff` to blocking DENY responses, preserving unrelated safe application headers. Redirect DENY responses retain their existing redirect behavior. The page changes presentation only; it does not change the security decision. Ensure the PHP process can read the file and its parent directories. Supamask does not expose the configured path or filesystem errors in the response.
 
 ## Trusted proxies and client IPs
 

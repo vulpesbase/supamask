@@ -21,6 +21,7 @@ class ConfigTest extends TestCase
         $this->assertTrue($config->get('ip_blocking.enabled'));
         $this->assertTrue($config->get('ip_blocking.antired'));
         $this->assertSame([], $config->get('ip_blocking.rules'));
+        $this->assertSame([], $config->get('trusted_routes'));
 
         $this->assertTrue($config->get('bot_blocking.enabled'));
         $this->assertTrue($config->get('bot_blocking.antired'));
@@ -31,6 +32,7 @@ class ConfigTest extends TestCase
         $this->assertFalse($config->get('logging.include_query_string'));
 
         $this->assertSame(403, $config->get('responses.deny.status'));
+        $this->assertNull($config->get('responses.deny.html_file'));
         $this->assertSame('Access denied', $config->get('responses.deny.body'));
         $this->assertSame('block', $config->get('responses.deny.action'));
         $this->assertNull($config->get('responses.deny.redirect'));
@@ -119,6 +121,7 @@ class ConfigTest extends TestCase
             'redirect' => null,
             'redirect_status' => 302,
             'status' => 403,
+            'html_file' => null,
             'body' => 'Denied',
             'headers' => [],
         ];

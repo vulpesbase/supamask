@@ -5,6 +5,7 @@ namespace Supamask\Tests\Integration;
 use PHPUnit\Framework\TestCase;
 use Supamask\Core\Config;
 use Supamask\Core\Kernel;
+use Supamask\Http\DenyResponseFactory;
 use Supamask\Http\Request;
 
 final class ReferrerBlockingIntegrationTest extends TestCase
@@ -53,7 +54,9 @@ final class ReferrerBlockingIntegrationTest extends TestCase
 
         self::assertNotNull($response);
         self::assertSame(403, $response->status());
-        self::assertSame('Access denied', $response->body());
+        self::assertSame(DenyResponseFactory::FALLBACK_BODY, $response->body());
+        self::assertSame('text/html; charset=UTF-8', $response->headers()['Content-Type']);
+        self::assertSame('no-store', $response->headers()['Cache-Control']);
     }
 
     public function testBlockedReferrerUsesExistingDenyRedirect(): void
@@ -107,6 +110,7 @@ final class ReferrerBlockingIntegrationTest extends TestCase
 
         self::assertNotNull($response);
         self::assertSame(403, $response->status());
-        self::assertSame('Access denied', $response->body());
+        self::assertSame(DenyResponseFactory::FALLBACK_BODY, $response->body());
+        self::assertSame('nosniff', $response->headers()['X-Content-Type-Options']);
     }
 }

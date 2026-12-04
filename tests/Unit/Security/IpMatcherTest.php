@@ -183,4 +183,33 @@ class IpMatcherTest extends TestCase
             $this->matcher->matches('10.0.0.1', '10.0.0.0/-1')
         );
     }
+
+    public function testMalformedPrefixCannotBecomeSlashZero(): void
+    {
+        foreach (['/not-a-prefix', '/', '/+0', '/-0', '/ 0', '/33', '/129'] as $suffix) {
+            $this->assertFalse(
+                $this->matcher->matches('203.0.113.7', '10.0.0.0' . $suffix),
+                'Malformed prefix unexpectedly matched: ' . $suffix,
+            );
+        }
+    }
+
+    public function testValidSlashZeroStillMatchesOnlyItsAddressFamily(): void
+    {
+        $this->assertTrue($this->matcher->matches('203.0.113.7', '192.0.2.1/0'));
+        $this->assertFalse($this->matcher->matches('2001:db8::7', '192.0.2.1/0'));
+        $this->assertTrue($this->matcher->matches('2001:db8::7', '2001:db8::/0'));
+    }
+
+    public function testInvalidExactAddressDoesNotMatchItself(): void
+    {
+        $this->assertFalse($this->matcher->matches('not-an-ip', 'not-an-ip'));
+    }
+
+    public function testCidrComparisonUsesCanonicalNetworkBits(): void
+    {
+        $this->assertTrue($this->matcher->matches('192.0.2.7', '192.0.2.129/24'));
+        $this->assertSame('192.0.2.0/24', $this->matcher->normalizeCidr('192.0.2.129/024'));
+        $this->assertSame('2001:db8:abcd::/48', $this->matcher->normalizeCidr('2001:db8:abcd:1::1/48'));
+    }
 }

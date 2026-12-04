@@ -33,3 +33,9 @@ Only a configured DENY response can redirect. Its destination must be an absolut
 - Unknown provider intelligence is allowed by default. Use `ip_intelligence.fail_closed` only when an outage should deny traffic.
 - Place logs and caches outside the public web root.
 
+## Trusted application routes
+
+An explicitly configured `trusted_routes` path/method pair bypasses the entire Supamask security pipeline before client-IP resolution, middleware construction, or challenge processing. Supamask sends no response and returns control to the application with the request untouched. See [configuration](configuration.md#trusted-application-routes) for exact matching rules.
+
+This is not authentication or authorization. A caller that reaches a configured route with its configured method also bypasses Supamask. The consuming application must authenticate and authorize the request itself before performing protected work.
+

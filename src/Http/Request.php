@@ -37,9 +37,23 @@ class Request
         return $this->server['REQUEST_METHOD'] ?? 'GET';
     }
 
+    /** Return the supplied method without applying the legacy GET default. */
+    public function suppliedMethod(): ?string
+    {
+        $method = $this->server['REQUEST_METHOD'] ?? null;
+        return is_string($method) ? $method : null;
+    }
+
     public function uri(): string
     {
         return $this->server['REQUEST_URI'] ?? '/';
+    }
+
+    /** Return the actual supplied request target without applying a default. */
+    public function suppliedRequestTarget(): ?string
+    {
+        $target = $this->server['REQUEST_URI'] ?? null;
+        return is_string($target) ? $target : null;
     }
 
     public function host(): string
